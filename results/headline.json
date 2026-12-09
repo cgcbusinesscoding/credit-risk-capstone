@@ -622,7 +622,7 @@
   "auc_kfold_train_period": 0.6851032280945144,
   "auc_walk_forward_train_period": 0.6657850698708486,
   "auc_gain_xgb_over_subgrade": 0.03405854719027346,
-  "runtime_seconds": 80.3,
+  "runtime_seconds": 79.4,
   "lc_pricing_share_of_shap": 0.35908544063568115,
   "top5_shap_features": [
     "int_rate",

@@ -768,7 +768,9 @@ savefig(fig, "fig3_profit_curves.png")
 # With the decisions held fixed, the test period is resampled 2,000 times to get a 95% confidence interval for the
 # profit uplift of the expected-profit rule over each benchmark, per USD 1M of applications. Two schemes are
 # reported. The *loan* bootstrap resamples individual loans. The *vintage* bootstrap resamples whole monthly
-# origination cohorts, so loans that share the same macro shock stay together; it is the more conservative one.
+# origination cohorts, so loans that share the same macro shock stay together; it does not assume that loans are
+# independent. In these data the two schemes give intervals of similar width (the vintage interval is often the
+# narrower one), so treating loans as independent does not overstate the precision of the results.
 # The interval bounds move by a few hundred dollars with the random seed, so read them to the nearest few hundred.
 
 # %%
@@ -1005,7 +1007,7 @@ show_b[["funding_cost", "comparison", "point_uplift_per_1m_applied", "ci_2.5%", 
 # ## 9. Robustness: temporal validation by origination cohort
 # ### 9.1 Random split vs out-of-time split
 # A random split mixes vintages: each test loan has training loans issued in the same month, under the same credit
-# conditions (the leakage mechanism shown in Session 5). Session 3 states that "random k-fold splits are adequate
+# conditions (the leakage mechanism shown in Session 5). Session 3 states: "Random k-fold splits are adequate
 # for loans; for dated observations the folds must respect time order". To compare like with like, both schemes are
 # run on the same data (the training period, Jun 2007 - Dec 2010) with the same tuned XGBoost: a shuffled 5-fold CV
 # against the walk-forward CV of Section 5.1. For reference, the cell also prints the AUC of a random 80/20 split of

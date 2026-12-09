@@ -36,6 +36,9 @@ consecutive runs give identical results.
 | `figures/` | `fig1` default rate by cohort, `fig2` PD calibration, `fig3` profit curves, `fig4` SHAP beeswarm, `fig5` Shapley and permutation importance, `fig6` funding-cost sensitivity, `fig7` cohort robustness, `fig8` partial dependence, `fig9` SHAP waterfall for a declined applicant |
 | `results/` | `main_results_test.csv` (main table), `bootstrap_uplift.csv`, `bootstrap_by_funding_cost.csv`, `error_analysis.csv`, `pd_model_comparison.csv`, `walk_forward_cv_tuning.csv`, `vif_logistic.csv`, `feature_importance.csv`, `funding_cost_sensitivity.csv`, `cohort_robustness.csv`, `split_summary.csv`, `lookahead_audit.csv`, `headline.json` |
 
+`DESIGN_NOTES.md` lists the main design decisions and the course methods they use. `AUDIT_NOTES.md` keeps the
+original course-alignment audit of the first version, with a note on what was later superseded.
+
 ## Design
 
 * **Data:** 40,940 Lending Club 36-month loans issued Jun 2007 to May 2012. All had matured by the June 2015
