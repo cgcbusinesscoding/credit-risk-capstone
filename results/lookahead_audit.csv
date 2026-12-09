@@ -1,0 +1,11 @@
+excluded column(s),reason
+loan_status,the outcome itself
+total_pymnt / total_pymnt_inv / total_rec_prncp / total_rec_int / total_rec_late_fee,cash received after origination
+recoveries / collection_recovery_fee,post-default recovery
+out_prncp / out_prncp_inv,balance at snapshot date
+last_pymnt_d / last_pymnt_amnt / next_pymnt_d,payment history
+last_credit_pull_d,credit bureau pull after origination
+collections_12_mths_ex_med / mths_since_last_major_derog,refreshed after origination in LC files
+funded_amnt_inv,investor funding completes after listing
+pymnt_plan,hardship plan set after origination
+id / member_id / url / desc / title / emp_title / zip_code / addr_state,"identifiers, free text or geography (fairness)"

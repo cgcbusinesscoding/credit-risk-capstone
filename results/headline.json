@@ -1,0 +1,199 @@
+{
+  "sample_loans": 40940,
+  "sample_period": "Jun 2007 - May 2012",
+  "test_loans": 20169,
+  "test_default_rate": 0.12246516931925232,
+  "funding_cost": 0.04,
+  "servicing_fee": 0.01,
+  "auc_test_logistic": 0.6618517068943943,
+  "auc_test_xgboost": 0.6616712831507899,
+  "auc_random_split_xgboost": 0.6821934505645075,
+  "profit_per_1m_applied": {
+    "Approve all": 30334.64695260624,
+    "Naive grade rule": 29875.555392660623,
+    "Logistic, PD < 0.5": 30492.014004156994,
+    "XGBoost, course profit rule (+1/-5)": 27403.46962230716,
+    "Logistic, profit-tuned PD cut-off": 31032.1132897174,
+    "Random forest, profit-tuned PD cut-off": 29720.720687685083,
+    "MLP, profit-tuned PD cut-off": 30772.781309604507,
+    "XGBoost, profit-tuned PD cut-off": 31117.421702957163,
+    "Linear expected-profit rule": 31587.840045534555,
+    "XGBoost expected-profit rule": 32009.77187366586
+  },
+  "profit_per_1m_lent": {
+    "Approve all": 30334.64695260624,
+    "Naive grade rule": 29999.5766252857,
+    "Logistic, PD < 0.5": 30520.986413879633,
+    "XGBoost, course profit rule (+1/-5)": 32240.89875623636,
+    "Logistic, profit-tuned PD cut-off": 32239.21543321225,
+    "Random forest, profit-tuned PD cut-off": 30856.553996428964,
+    "MLP, profit-tuned PD cut-off": 31287.173503749924,
+    "XGBoost, profit-tuned PD cut-off": 32437.011038284494,
+    "Linear expected-profit rule": 34199.38136932152,
+    "XGBoost expected-profit rule": 35040.02328019145
+  },
+  "approval_rate": {
+    "Approve all": 1.0,
+    "Naive grade rule": 0.9973226238286479,
+    "Logistic, PD < 0.5": 0.9994050275174773,
+    "XGBoost, course profit rule (+1/-5)": 0.8716346868957311,
+    "Logistic, profit-tuned PD cut-off": 0.9699538896326045,
+    "Random forest, profit-tuned PD cut-off": 0.9763002627795131,
+    "MLP, profit-tuned PD cut-off": 0.9830432842481035,
+    "XGBoost, profit-tuned PD cut-off": 0.9671773513808319,
+    "Linear expected-profit rule": 0.9349496752441866,
+    "XGBoost expected-profit rule": 0.9176954732510288
+  },
+  "bootstrap_uplift_per_1m_applied": {
+    "vs Approve all": {
+      "mean_uplift_per_1m_applied": 1716.214,
+      "ci_2.5%": 356.093,
+      "ci_97.5%": 3229.156,
+      "share_of_draws_positive": 0.991
+    },
+    "vs Logistic, PD < 0.5": {
+      "mean_uplift_per_1m_applied": 1555.0,
+      "ci_2.5%": 178.242,
+      "ci_97.5%": 3061.791,
+      "share_of_draws_positive": 0.987
+    },
+    "vs XGBoost, profit-tuned PD cut-off": {
+      "mean_uplift_per_1m_applied": 929.677,
+      "ci_2.5%": -197.899,
+      "ci_97.5%": 2083.903,
+      "share_of_draws_positive": 0.938
+    }
+  },
+  "auc_diff_xgb_minus_logit_ci": [
+    -0.00020588680089065115,
+    -0.004273006223837783,
+    0.00402820361193047
+  ],
+  "pd_model_comparison": {
+    "Logistic": {
+      "auc_valid": 0.6846,
+      "auc_test": 0.6619,
+      "gini_test": 0.3237,
+      "logloss_test": 0.3556,
+      "brier_test": 0.1039,
+      "ece_test": 0.0167,
+      "mean_pd_test": 0.1096,
+      "observed_dr_test": 0.1225
+    },
+    "Random forest": {
+      "auc_valid": 0.6837,
+      "auc_test": 0.6583,
+      "gini_test": 0.3165,
+      "logloss_test": 0.3555,
+      "brier_test": 0.104,
+      "ece_test": 0.0148,
+      "mean_pd_test": 0.1076,
+      "observed_dr_test": 0.1225
+    },
+    "XGBoost": {
+      "auc_valid": 0.6786,
+      "auc_test": 0.6617,
+      "gini_test": 0.3233,
+      "logloss_test": 0.3562,
+      "brier_test": 0.104,
+      "ece_test": 0.0212,
+      "mean_pd_test": 0.1013,
+      "observed_dr_test": 0.1225
+    },
+    "XGBoost (unconstrained)": {
+      "auc_valid": 0.6783,
+      "auc_test": 0.6606,
+      "gini_test": 0.3213,
+      "logloss_test": 0.3563,
+      "brier_test": 0.104,
+      "ece_test": 0.0209,
+      "mean_pd_test": 0.1016,
+      "observed_dr_test": 0.1225
+    },
+    "MLP": {
+      "auc_valid": 0.6466,
+      "auc_test": 0.6345,
+      "gini_test": 0.269,
+      "logloss_test": 0.3658,
+      "brier_test": 0.1057,
+      "ece_test": 0.0273,
+      "mean_pd_test": 0.1007,
+      "observed_dr_test": 0.1225
+    },
+    "LC sub-grade only (rank)": {
+      "auc_valid": 0.638,
+      "auc_test": 0.6276,
+      "gini_test": 0.2552,
+      "logloss_test": NaN,
+      "brier_test": NaN,
+      "ece_test": NaN,
+      "mean_pd_test": NaN,
+      "observed_dr_test": NaN
+    },
+    "Random forest + isotonic": {
+      "auc_valid": NaN,
+      "auc_test": 0.6519,
+      "gini_test": 0.3039,
+      "logloss_test": 0.3586,
+      "brier_test": 0.1043,
+      "ece_test": 0.0149,
+      "mean_pd_test": 0.1091,
+      "observed_dr_test": 0.1225
+    }
+  },
+  "xgb_tuned_params": {
+    "learning_rate": 0.03,
+    "max_depth": 2,
+    "min_child_weight": 20,
+    "n_estimators": 388
+  },
+  "logit_tuned_params": {
+    "penalty": "l1",
+    "C": 1.0
+  },
+  "ann_excess_return": {
+    "Approve all": 0.025805501846194193,
+    "Naive grade rule": 0.025521423145372694,
+    "Logistic, PD < 0.5": 0.02596764642601218,
+    "XGBoost, course profit rule (+1/-5)": 0.027437688412896507,
+    "Logistic, profit-tuned PD cut-off": 0.02744805999156991,
+    "Random forest, profit-tuned PD cut-off": 0.026261889130697543,
+    "MLP, profit-tuned PD cut-off": 0.026617310561486668,
+    "XGBoost, profit-tuned PD cut-off": 0.02762546002226495,
+    "Linear expected-profit rule": 0.02910197725218803,
+    "XGBoost expected-profit rule": 0.02982027801361233
+  },
+  "vintage_sharpe": {
+    "Approve all": 6.391356463544358,
+    "Naive grade rule": 5.996973669023132,
+    "Logistic, PD < 0.5": 6.415265167383768,
+    "XGBoost, course profit rule (+1/-5)": 5.373051512446765,
+    "Logistic, profit-tuned PD cut-off": 5.378135467437542,
+    "Random forest, profit-tuned PD cut-off": 5.033048462742042,
+    "MLP, profit-tuned PD cut-off": 6.83160516632478,
+    "XGBoost, profit-tuned PD cut-off": 6.0982357195422985,
+    "Linear expected-profit rule": 6.6414080177992245,
+    "XGBoost expected-profit rule": 6.90865197860267
+  },
+  "worst_vintage_return": {
+    "Approve all": 0.019790376650908135,
+    "Naive grade rule": 0.018754135037410805,
+    "Logistic, PD < 0.5": 0.02020684614713517,
+    "XGBoost, course profit rule (+1/-5)": 0.019365048550425246,
+    "Logistic, profit-tuned PD cut-off": 0.02155891063969627,
+    "Random forest, profit-tuned PD cut-off": 0.01967516303349625,
+    "MLP, profit-tuned PD cut-off": 0.021473181432421922,
+    "XGBoost, profit-tuned PD cut-off": 0.022283837183521657,
+    "Linear expected-profit rule": 0.023481780215870926,
+    "XGBoost expected-profit rule": 0.02291909953672719
+  },
+  "runtime_seconds": 71.5,
+  "lc_pricing_share_of_shap": 0.35908544063568115,
+  "top5_shap_features": [
+    "int_rate",
+    "sub_grade_num",
+    "log_annual_inc",
+    "inq_last_6mths",
+    "revol_util"
+  ]
+}
