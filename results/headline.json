@@ -17,8 +17,10 @@
     "Random forest, profit-tuned PD cut-off": 29720.720687685083,
     "MLP, profit-tuned PD cut-off": 30772.781309604507,
     "XGBoost, profit-tuned PD cut-off": 31117.421702957163,
+    "Analytic expected-profit rule (XGBoost PD)": 33241.4045031444,
     "Linear expected-profit rule": 31587.840045534555,
-    "XGBoost expected-profit rule": 32009.77187366586
+    "XGBoost expected-profit rule": 32009.77187366586,
+    "XGBoost expected-profit rule, threshold 0 (untuned)": 32138.067330127662
   },
   "profit_per_1m_lent": {
     "Approve all": 30334.64695260624,
@@ -29,8 +31,10 @@
     "Random forest, profit-tuned PD cut-off": 30856.553996428964,
     "MLP, profit-tuned PD cut-off": 31287.173503749924,
     "XGBoost, profit-tuned PD cut-off": 32437.011038284494,
+    "Analytic expected-profit rule (XGBoost PD)": 37995.76717909167,
     "Linear expected-profit rule": 34199.38136932152,
-    "XGBoost expected-profit rule": 35040.02328019145
+    "XGBoost expected-profit rule": 35040.02328019145,
+    "XGBoost expected-profit rule, threshold 0 (untuned)": 35634.81216429078
   },
   "approval_rate": {
     "Approve all": 1.0,
@@ -41,29 +45,447 @@
     "Random forest, profit-tuned PD cut-off": 0.9763002627795131,
     "MLP, profit-tuned PD cut-off": 0.9830432842481035,
     "XGBoost, profit-tuned PD cut-off": 0.9671773513808319,
+    "Analytic expected-profit rule (XGBoost PD)": 0.8626605186176806,
     "Linear expected-profit rule": 0.9349496752441866,
-    "XGBoost expected-profit rule": 0.9176954732510288
+    "XGBoost expected-profit rule": 0.9176954732510288,
+    "XGBoost expected-profit rule, threshold 0 (untuned)": 0.9052506321582627
   },
-  "bootstrap_uplift_per_1m_applied": {
-    "vs Approve all": {
-      "mean_uplift_per_1m_applied": 1716.214,
-      "ci_2.5%": 356.093,
-      "ci_97.5%": 3229.156,
-      "share_of_draws_positive": 0.991
+  "bootstrap_uplift_per_1m_applied_4pct": [
+    {
+      "comparison": "XGBoost expected-profit rule vs Approve all",
+      "resampling": "loan",
+      "point_uplift_per_1m_applied": 1675.125,
+      "mean": 1672.856,
+      "ci_2.5%": 210.232,
+      "ci_97.5%": 3172.449,
+      "share_positive": 0.988
     },
-    "vs Logistic, PD < 0.5": {
-      "mean_uplift_per_1m_applied": 1555.0,
-      "ci_2.5%": 178.242,
-      "ci_97.5%": 3061.791,
-      "share_of_draws_positive": 0.987
+    {
+      "comparison": "XGBoost expected-profit rule vs Logistic, PD < 0.5",
+      "resampling": "loan",
+      "point_uplift_per_1m_applied": 1517.758,
+      "mean": 1516.874,
+      "ci_2.5%": 87.507,
+      "ci_97.5%": 2989.319,
+      "share_positive": 0.982
     },
-    "vs XGBoost, profit-tuned PD cut-off": {
-      "mean_uplift_per_1m_applied": 929.677,
-      "ci_2.5%": -197.899,
-      "ci_97.5%": 2083.903,
-      "share_of_draws_positive": 0.938
+    {
+      "comparison": "XGBoost expected-profit rule vs XGBoost, profit-tuned PD cut-off",
+      "resampling": "loan",
+      "point_uplift_per_1m_applied": 892.35,
+      "mean": 907.154,
+      "ci_2.5%": -157.69,
+      "ci_97.5%": 1991.087,
+      "share_positive": 0.944
+    },
+    {
+      "comparison": "XGBoost expected-profit rule vs Analytic expected-profit rule (XGBoost PD)",
+      "resampling": "loan",
+      "point_uplift_per_1m_applied": -1231.633,
+      "mean": -1238.678,
+      "ci_2.5%": -2085.338,
+      "ci_97.5%": -421.234,
+      "share_positive": 0.001
+    },
+    {
+      "comparison": "XGBoost expected-profit rule vs Approve all",
+      "resampling": "vintage",
+      "point_uplift_per_1m_applied": 1675.125,
+      "mean": 1686.614,
+      "ci_2.5%": 488.902,
+      "ci_97.5%": 3036.142,
+      "share_positive": 0.998
+    },
+    {
+      "comparison": "XGBoost expected-profit rule vs Logistic, PD < 0.5",
+      "resampling": "vintage",
+      "point_uplift_per_1m_applied": 1517.758,
+      "mean": 1531.995,
+      "ci_2.5%": 176.262,
+      "ci_97.5%": 2978.676,
+      "share_positive": 0.988
+    },
+    {
+      "comparison": "XGBoost expected-profit rule vs XGBoost, profit-tuned PD cut-off",
+      "resampling": "vintage",
+      "point_uplift_per_1m_applied": 892.35,
+      "mean": 889.503,
+      "ci_2.5%": -434.983,
+      "ci_97.5%": 2086.833,
+      "share_positive": 0.914
+    },
+    {
+      "comparison": "XGBoost expected-profit rule vs Analytic expected-profit rule (XGBoost PD)",
+      "resampling": "vintage",
+      "point_uplift_per_1m_applied": -1231.633,
+      "mean": -1214.861,
+      "ci_2.5%": -2094.007,
+      "ci_97.5%": -348.685,
+      "share_positive": 0.002
     }
-  },
+  ],
+  "bootstrap_by_funding_cost": [
+    {
+      "funding_cost": 0.0,
+      "comparison": "XGBoost expected-profit rule vs Approve all",
+      "resampling": "loan",
+      "point_uplift_per_1m_applied": 168.342,
+      "mean": 165.382,
+      "ci_2.5%": -40.933,
+      "ci_97.5%": 404.365,
+      "share_positive": 0.932,
+      "approval_rate_main": 0.999,
+      "approval_rate_other": 1.0
+    },
+    {
+      "funding_cost": 0.0,
+      "comparison": "XGBoost expected-profit rule vs XGBoost, profit-tuned PD cut-off",
+      "resampling": "loan",
+      "point_uplift_per_1m_applied": -455.809,
+      "mean": -446.387,
+      "ci_2.5%": -1292.262,
+      "ci_97.5%": 317.547,
+      "share_positive": 0.141,
+      "approval_rate_main": 0.999,
+      "approval_rate_other": 0.992
+    },
+    {
+      "funding_cost": 0.0,
+      "comparison": "XGBoost expected-profit rule vs Analytic expected-profit rule (XGBoost PD)",
+      "resampling": "loan",
+      "point_uplift_per_1m_applied": -252.516,
+      "mean": -247.774,
+      "ci_2.5%": -685.387,
+      "ci_97.5%": 104.81,
+      "share_positive": 0.104,
+      "approval_rate_main": 0.999,
+      "approval_rate_other": 0.997
+    },
+    {
+      "funding_cost": 0.0,
+      "comparison": "XGBoost expected-profit rule vs Approve all",
+      "resampling": "vintage",
+      "point_uplift_per_1m_applied": 168.342,
+      "mean": 162.228,
+      "ci_2.5%": -56.134,
+      "ci_97.5%": 367.641,
+      "share_positive": 0.928,
+      "approval_rate_main": 0.999,
+      "approval_rate_other": 1.0
+    },
+    {
+      "funding_cost": 0.0,
+      "comparison": "XGBoost expected-profit rule vs XGBoost, profit-tuned PD cut-off",
+      "resampling": "vintage",
+      "point_uplift_per_1m_applied": -455.809,
+      "mean": -463.467,
+      "ci_2.5%": -1217.467,
+      "ci_97.5%": 266.739,
+      "share_positive": 0.104,
+      "approval_rate_main": 0.999,
+      "approval_rate_other": 0.992
+    },
+    {
+      "funding_cost": 0.0,
+      "comparison": "XGBoost expected-profit rule vs Analytic expected-profit rule (XGBoost PD)",
+      "resampling": "vintage",
+      "point_uplift_per_1m_applied": -252.516,
+      "mean": -244.369,
+      "ci_2.5%": -583.589,
+      "ci_97.5%": 107.936,
+      "share_positive": 0.082,
+      "approval_rate_main": 0.999,
+      "approval_rate_other": 0.997
+    },
+    {
+      "funding_cost": 0.02,
+      "comparison": "XGBoost expected-profit rule vs Approve all",
+      "resampling": "loan",
+      "point_uplift_per_1m_applied": 683.298,
+      "mean": 676.92,
+      "ci_2.5%": -640.423,
+      "ci_97.5%": 2086.103,
+      "share_positive": 0.827,
+      "approval_rate_main": 0.946,
+      "approval_rate_other": 1.0
+    },
+    {
+      "funding_cost": 0.02,
+      "comparison": "XGBoost expected-profit rule vs XGBoost, profit-tuned PD cut-off",
+      "resampling": "loan",
+      "point_uplift_per_1m_applied": -196.563,
+      "mean": -190.215,
+      "ci_2.5%": -1296.789,
+      "ci_97.5%": 940.466,
+      "share_positive": 0.364,
+      "approval_rate_main": 0.946,
+      "approval_rate_other": 0.992
+    },
+    {
+      "funding_cost": 0.02,
+      "comparison": "XGBoost expected-profit rule vs Analytic expected-profit rule (XGBoost PD)",
+      "resampling": "loan",
+      "point_uplift_per_1m_applied": 176.28,
+      "mean": 177.694,
+      "ci_2.5%": -1130.888,
+      "ci_97.5%": 1481.792,
+      "share_positive": 0.604,
+      "approval_rate_main": 0.946,
+      "approval_rate_other": 0.997
+    },
+    {
+      "funding_cost": 0.02,
+      "comparison": "XGBoost expected-profit rule vs Approve all",
+      "resampling": "vintage",
+      "point_uplift_per_1m_applied": 683.298,
+      "mean": 692.915,
+      "ci_2.5%": -531.028,
+      "ci_97.5%": 2077.051,
+      "share_positive": 0.848,
+      "approval_rate_main": 0.946,
+      "approval_rate_other": 1.0
+    },
+    {
+      "funding_cost": 0.02,
+      "comparison": "XGBoost expected-profit rule vs XGBoost, profit-tuned PD cut-off",
+      "resampling": "vintage",
+      "point_uplift_per_1m_applied": -196.563,
+      "mean": -186.794,
+      "ci_2.5%": -1448.439,
+      "ci_97.5%": 1110.603,
+      "share_positive": 0.388,
+      "approval_rate_main": 0.946,
+      "approval_rate_other": 0.992
+    },
+    {
+      "funding_cost": 0.02,
+      "comparison": "XGBoost expected-profit rule vs Analytic expected-profit rule (XGBoost PD)",
+      "resampling": "vintage",
+      "point_uplift_per_1m_applied": 176.28,
+      "mean": 200.435,
+      "ci_2.5%": -1031.88,
+      "ci_97.5%": 1541.245,
+      "share_positive": 0.61,
+      "approval_rate_main": 0.946,
+      "approval_rate_other": 0.997
+    },
+    {
+      "funding_cost": 0.04,
+      "comparison": "XGBoost expected-profit rule vs Approve all",
+      "resampling": "loan",
+      "point_uplift_per_1m_applied": 1675.125,
+      "mean": 1672.856,
+      "ci_2.5%": 210.232,
+      "ci_97.5%": 3172.449,
+      "share_positive": 0.988,
+      "approval_rate_main": 0.918,
+      "approval_rate_other": 1.0
+    },
+    {
+      "funding_cost": 0.04,
+      "comparison": "XGBoost expected-profit rule vs XGBoost, profit-tuned PD cut-off",
+      "resampling": "loan",
+      "point_uplift_per_1m_applied": 892.35,
+      "mean": 907.154,
+      "ci_2.5%": -157.69,
+      "ci_97.5%": 1991.087,
+      "share_positive": 0.944,
+      "approval_rate_main": 0.918,
+      "approval_rate_other": 0.967
+    },
+    {
+      "funding_cost": 0.04,
+      "comparison": "XGBoost expected-profit rule vs Analytic expected-profit rule (XGBoost PD)",
+      "resampling": "loan",
+      "point_uplift_per_1m_applied": -1231.633,
+      "mean": -1238.678,
+      "ci_2.5%": -2085.338,
+      "ci_97.5%": -421.234,
+      "share_positive": 0.001,
+      "approval_rate_main": 0.918,
+      "approval_rate_other": 0.863
+    },
+    {
+      "funding_cost": 0.04,
+      "comparison": "XGBoost expected-profit rule vs Approve all",
+      "resampling": "vintage",
+      "point_uplift_per_1m_applied": 1675.125,
+      "mean": 1686.614,
+      "ci_2.5%": 488.902,
+      "ci_97.5%": 3036.142,
+      "share_positive": 0.998,
+      "approval_rate_main": 0.918,
+      "approval_rate_other": 1.0
+    },
+    {
+      "funding_cost": 0.04,
+      "comparison": "XGBoost expected-profit rule vs XGBoost, profit-tuned PD cut-off",
+      "resampling": "vintage",
+      "point_uplift_per_1m_applied": 892.35,
+      "mean": 889.503,
+      "ci_2.5%": -434.983,
+      "ci_97.5%": 2086.833,
+      "share_positive": 0.914,
+      "approval_rate_main": 0.918,
+      "approval_rate_other": 0.967
+    },
+    {
+      "funding_cost": 0.04,
+      "comparison": "XGBoost expected-profit rule vs Analytic expected-profit rule (XGBoost PD)",
+      "resampling": "vintage",
+      "point_uplift_per_1m_applied": -1231.633,
+      "mean": -1214.861,
+      "ci_2.5%": -2094.007,
+      "ci_97.5%": -348.685,
+      "share_positive": 0.002,
+      "approval_rate_main": 0.918,
+      "approval_rate_other": 0.863
+    },
+    {
+      "funding_cost": 0.06,
+      "comparison": "XGBoost expected-profit rule vs Approve all",
+      "resampling": "loan",
+      "point_uplift_per_1m_applied": 7170.652,
+      "mean": 7193.521,
+      "ci_2.5%": 5279.512,
+      "ci_97.5%": 9118.324,
+      "share_positive": 1.0,
+      "approval_rate_main": 0.738,
+      "approval_rate_other": 1.0
+    },
+    {
+      "funding_cost": 0.06,
+      "comparison": "XGBoost expected-profit rule vs XGBoost, profit-tuned PD cut-off",
+      "resampling": "loan",
+      "point_uplift_per_1m_applied": 5870.045,
+      "mean": 5900.789,
+      "ci_2.5%": 4303.092,
+      "ci_97.5%": 7533.762,
+      "share_positive": 1.0,
+      "approval_rate_main": 0.738,
+      "approval_rate_other": 0.939
+    },
+    {
+      "funding_cost": 0.06,
+      "comparison": "XGBoost expected-profit rule vs Analytic expected-profit rule (XGBoost PD)",
+      "resampling": "loan",
+      "point_uplift_per_1m_applied": -86.966,
+      "mean": -75.412,
+      "ci_2.5%": -1146.182,
+      "ci_97.5%": 992.334,
+      "share_positive": 0.438,
+      "approval_rate_main": 0.738,
+      "approval_rate_other": 0.767
+    },
+    {
+      "funding_cost": 0.06,
+      "comparison": "XGBoost expected-profit rule vs Approve all",
+      "resampling": "vintage",
+      "point_uplift_per_1m_applied": 7170.652,
+      "mean": 7177.012,
+      "ci_2.5%": 6129.806,
+      "ci_97.5%": 8509.386,
+      "share_positive": 1.0,
+      "approval_rate_main": 0.738,
+      "approval_rate_other": 1.0
+    },
+    {
+      "funding_cost": 0.06,
+      "comparison": "XGBoost expected-profit rule vs XGBoost, profit-tuned PD cut-off",
+      "resampling": "vintage",
+      "point_uplift_per_1m_applied": 5870.045,
+      "mean": 5861.507,
+      "ci_2.5%": 4258.612,
+      "ci_97.5%": 7358.869,
+      "share_positive": 1.0,
+      "approval_rate_main": 0.738,
+      "approval_rate_other": 0.939
+    },
+    {
+      "funding_cost": 0.06,
+      "comparison": "XGBoost expected-profit rule vs Analytic expected-profit rule (XGBoost PD)",
+      "resampling": "vintage",
+      "point_uplift_per_1m_applied": -86.966,
+      "mean": -85.103,
+      "ci_2.5%": -970.195,
+      "ci_97.5%": 907.717,
+      "share_positive": 0.422,
+      "approval_rate_main": 0.738,
+      "approval_rate_other": 0.767
+    },
+    {
+      "funding_cost": 0.08,
+      "comparison": "XGBoost expected-profit rule vs Approve all",
+      "resampling": "loan",
+      "point_uplift_per_1m_applied": 20795.707,
+      "mean": 20814.35,
+      "ci_2.5%": 18221.912,
+      "ci_97.5%": 23290.187,
+      "share_positive": 1.0,
+      "approval_rate_main": 0.459,
+      "approval_rate_other": 1.0
+    },
+    {
+      "funding_cost": 0.08,
+      "comparison": "XGBoost expected-profit rule vs XGBoost, profit-tuned PD cut-off",
+      "resampling": "loan",
+      "point_uplift_per_1m_applied": 4197.081,
+      "mean": 4152.259,
+      "ci_2.5%": 1677.143,
+      "ci_97.5%": 6638.295,
+      "share_positive": 1.0,
+      "approval_rate_main": 0.459,
+      "approval_rate_other": 0.007
+    },
+    {
+      "funding_cost": 0.08,
+      "comparison": "XGBoost expected-profit rule vs Analytic expected-profit rule (XGBoost PD)",
+      "resampling": "loan",
+      "point_uplift_per_1m_applied": -1260.167,
+      "mean": -1258.861,
+      "ci_2.5%": -2297.868,
+      "ci_97.5%": -259.458,
+      "share_positive": 0.007,
+      "approval_rate_main": 0.459,
+      "approval_rate_other": 0.405
+    },
+    {
+      "funding_cost": 0.08,
+      "comparison": "XGBoost expected-profit rule vs Approve all",
+      "resampling": "vintage",
+      "point_uplift_per_1m_applied": 20795.707,
+      "mean": 20763.576,
+      "ci_2.5%": 18310.132,
+      "ci_97.5%": 23119.708,
+      "share_positive": 1.0,
+      "approval_rate_main": 0.459,
+      "approval_rate_other": 1.0
+    },
+    {
+      "funding_cost": 0.08,
+      "comparison": "XGBoost expected-profit rule vs XGBoost, profit-tuned PD cut-off",
+      "resampling": "vintage",
+      "point_uplift_per_1m_applied": 4197.081,
+      "mean": 4185.79,
+      "ci_2.5%": 2890.413,
+      "ci_97.5%": 5393.211,
+      "share_positive": 1.0,
+      "approval_rate_main": 0.459,
+      "approval_rate_other": 0.007
+    },
+    {
+      "funding_cost": 0.08,
+      "comparison": "XGBoost expected-profit rule vs Analytic expected-profit rule (XGBoost PD)",
+      "resampling": "vintage",
+      "point_uplift_per_1m_applied": -1260.167,
+      "mean": -1279.918,
+      "ci_2.5%": -2064.711,
+      "ci_97.5%": -487.164,
+      "share_positive": 0.0,
+      "approval_rate_main": 0.459,
+      "approval_rate_other": 0.405
+    }
+  ],
   "auc_diff_xgb_minus_logit_ci": [
     -0.00020588680089065115,
     -0.004273006223837783,
@@ -160,8 +582,10 @@
     "Random forest, profit-tuned PD cut-off": 0.026261889130697543,
     "MLP, profit-tuned PD cut-off": 0.026617310561486668,
     "XGBoost, profit-tuned PD cut-off": 0.02762546002226495,
+    "Analytic expected-profit rule (XGBoost PD)": 0.03242299853383217,
     "Linear expected-profit rule": 0.02910197725218803,
-    "XGBoost expected-profit rule": 0.02982027801361233
+    "XGBoost expected-profit rule": 0.02982027801361233,
+    "XGBoost expected-profit rule, threshold 0 (untuned)": 0.03031437999611996
   },
   "vintage_sharpe": {
     "Approve all": 6.391356463544358,
@@ -172,8 +596,10 @@
     "Random forest, profit-tuned PD cut-off": 5.033048462742042,
     "MLP, profit-tuned PD cut-off": 6.83160516632478,
     "XGBoost, profit-tuned PD cut-off": 6.0982357195422985,
+    "Analytic expected-profit rule (XGBoost PD)": 8.261206815621698,
     "Linear expected-profit rule": 6.6414080177992245,
-    "XGBoost expected-profit rule": 6.90865197860267
+    "XGBoost expected-profit rule": 6.90865197860267,
+    "XGBoost expected-profit rule, threshold 0 (untuned)": 7.128499782365041
   },
   "worst_vintage_return": {
     "Approve all": 0.019790376650908135,
@@ -184,10 +610,19 @@
     "Random forest, profit-tuned PD cut-off": 0.01967516303349625,
     "MLP, profit-tuned PD cut-off": 0.021473181432421922,
     "XGBoost, profit-tuned PD cut-off": 0.022283837183521657,
+    "Analytic expected-profit rule (XGBoost PD)": 0.024916536047532495,
     "Linear expected-profit rule": 0.023481780215870926,
-    "XGBoost expected-profit rule": 0.02291909953672719
+    "XGBoost expected-profit rule": 0.02291909953672719,
+    "XGBoost expected-profit rule, threshold 0 (untuned)": 0.02386363858619691
   },
-  "runtime_seconds": 71.5,
+  "uplift_vs_approve_all_per_1m_applied": 1675.1249210596216,
+  "uplift_vs_approve_all_pct_of_application_volume": 0.16751249210596217,
+  "profit_per_1m_lent_gain_vs_approve_all_pct": 15.511557905838579,
+  "embargo_loans_available_jul2011": 596,
+  "auc_kfold_train_period": 0.6851032280945144,
+  "auc_walk_forward_train_period": 0.6657850698708486,
+  "auc_gain_xgb_over_subgrade": 0.03405854719027346,
+  "runtime_seconds": 80.3,
   "lc_pricing_share_of_shap": 0.35908544063568115,
   "top5_shap_features": [
     "int_rate",

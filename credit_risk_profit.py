@@ -274,10 +274,17 @@ X_all.describe().T[["mean", "min", "max"]].round(2).head(22)
 # look-ahead, and no test loan's information enters training. But a credit label takes up to 41 months to be
 # observed: a loan issued in December 2010 is only known to be repaid in late 2013. So this design answers *"does a
 # model trained on earlier vintages generalise to a new vintage?"*; it is not a literal replay of what a lender in
-# 2011 could have known. A full embargo of 41 months would leave fewer than 1,300 crisis-era loans to train on. Instead,
-# Section 9.2 bounds the effect from both sides with an information-consistent window and a frozen model.
+# 2011 could have known. A full embargo of 41 months (36-month term plus the charge-off lag) would leave only the
+# loans issued up to February 2008 to score July 2011; the cell below counts them. That is too few, crisis-era loans
+# to train on. Instead, Section 9.2 bounds the effect from both sides with an information-consistent window and a
+# frozen model.
 
 # %%
+LABEL_HORIZON_M = 36 + CHARGEOFF_LAG_M
+embargo_cutoff = pd.Timestamp("2011-07-01") - pd.DateOffset(months=LABEL_HORIZON_M)
+n_embargo = int((df["issue_dt"] <= embargo_cutoff).sum())
+print(f"loans with a known outcome by Jul 2011 under a {LABEL_HORIZON_M}-month embargo "
+      f"(issued up to {embargo_cutoff:%b %Y}): {n_embargo:,}")
 split = np.where(df["issue_dt"] <= "2010-12-01", "train",
                  np.where(df["issue_dt"] <= "2011-06-01", "valid", "test"))
 df["split"] = split
@@ -339,7 +346,9 @@ savefig(fig, "fig1_default_rate_by_cohort.png")
 # observations and the folds must respect time order (Section 9.1 quantifies the difference). For the same reason
 # the random forest's out-of-bag estimate, which resamples rows at random, is not used for model selection.
 # The selection criterion is the **log-loss** (cross-entropy), a proper scoring rule: unlike AUC it rewards
-# *calibrated* probabilities, which the expected-profit rule needs (Section 5.3).
+# *calibrated* probabilities, which the expected-profit rule needs (Section 5.3). For XGBoost, early stopping uses
+# the same fold that is scored, which makes its CV log-loss slightly optimistic; this affects the choice between
+# XGBoost settings only, never the test period.
 #
 # **Class imbalance.** About 11-12% of loans default. We deliberately do *not* re-balance (no SMOTE, no class
 # weights): re-balancing distorts predicted probabilities, and the decision rule consumes probabilities, not
@@ -482,9 +491,10 @@ print(pd.DataFrame(cm, index=["actual: repaid", "actual: default"], columns=["pr
 print(f"accuracy {np.trace(cm) / cm.sum():.3f} | defaults caught (recall) {cm[1, 1] / cm[1].sum():.3f}")
 
 # %% [markdown]
-# **Multicollinearity check for the logistic model (Session 2).** `int_rate`, `sub_grade_num`, `installment` and
-# `loan_amnt` are near-duplicates (the rate is set from the sub-grade; the instalment is a function of amount and
-# rate). Variance inflation factors confirm it. The consequence is unstable individual coefficients, not worse
+# **Multicollinearity check for the logistic model (Session 2).** By construction, `loan_amnt`, `installment`,
+# `loan_to_income` and `pti` (payment-to-income) are near-duplicates: the instalment is a function of amount and
+# rate, and both ratios divide by the same income. The variance inflation factors below confirm it (the four
+# largest); `int_rate` and `sub_grade_num` are also strongly correlated, since the rate is set from the sub-grade. The consequence is unstable individual coefficients, not worse
 # predictions; the ridge/lasso penalty selected by cross-validation is the course remedy, and we interpret the
 # logistic model through its predictions, not through single coefficients.
 
@@ -586,7 +596,9 @@ savefig(fig, "fig2_calibration.png")
 # | XGBoost, profit-tuned PD cut-off | same, with XGBoost PD (also reported for random forest and MLP) |
 # | XGBoost, course profit rule (+1/-5) | the Session 3 rule: +1 per repaid loan, -5 per default, so approve if PD < 1/6 |
 # | Linear expected-profit rule | $\mathbb{E}[R]$ from logistic PD + ridge returns above a validation-tuned threshold |
+# | Analytic expected-profit rule | $\mathbb{E}[R]$ from XGBoost PD, a return-if-repaid **linear in the interest rate** and a **constant** loss if default (no machine learning in the return part) |
 # | **XGBoost expected-profit rule** | $\mathbb{E}[R]$ from XGBoost PD + XGBoost returns above a validation-tuned threshold |
+# | XGBoost expected-profit rule, threshold 0 | the same rule without tuning: approve when the expected return is positive |
 
 # %%
 def portfolio_metrics(approve, frame, funding_cost):
@@ -626,9 +638,26 @@ def tune_threshold(score, frame, funding_cost, higher_is_better, grid):
 PD_GRID = np.round(np.arange(0.02, 0.60, 0.005), 3)
 ER_GRID = np.round(np.arange(-0.15, 0.15, 0.0025), 4)
 
-def run_strategies(funding_cost, ret_models_xgb, ret_models_lin, verbose=True):
+class AnalyticReturn:
+    """No-ML return model: return if repaid is linear in the interest rate (OLS on training repaid loans);
+    return if defaulted is a constant (training mean). Same interface as the fitted return models."""
+    def __init__(self, funding_cost):
+        r = realised_profit(df.loc[tr], funding_cost) / df.loc[tr, "funded_amnt"]
+        rep_ = (y_tr == 0).values
+        self.b, self.a = np.polyfit(X_tr["int_rate"].values[rep_], r.values[rep_], 1)
+        self.loss = r.values[~rep_].mean()
+    def paid(self, X):
+        return self.a + self.b * X["int_rate"].values
+    def __getitem__(self, outcome):
+        obj = self
+        class _M:
+            def predict(self_, X):
+                return obj.paid(X) if outcome == 0 else np.full(len(X), obj.loss)
+        return _M()
+
+def run_strategies(funding_cost, ret_models_xgb, ret_models_lin, verbose=True, return_decisions=False):
     fv, ft = df.loc[va], df.loc[te]
-    res, thr = {}, {}
+    res, thr, decisions = {}, {}, {}
     res["Approve all"] = portfolio_metrics(np.ones(te.sum(), bool), ft, funding_cost)
     # naive grade rule, learned on training period
     g_ret = (realised_profit(df.loc[tr], funding_cost).groupby(df.loc[tr, "grade"]).sum()
@@ -644,18 +673,27 @@ def run_strategies(funding_cost, ret_models_xgb, ret_models_lin, verbose=True):
         t, _ = tune_threshold(pd_scores[name]["valid"], fv, funding_cost, False, PD_GRID)
         thr[f"{name}, profit-tuned PD cut-off"] = t
         res[f"{name}, profit-tuned PD cut-off"] = portfolio_metrics(pd_scores[name]["test"] <= t, ft, funding_cost)
-    for name, pdn, rm in [("Linear expected-profit rule", "Logistic", ret_models_lin),
+    decisions["XGBoost, profit-tuned PD cut-off"] = pd_scores["XGBoost"]["test"] <= thr["XGBoost, profit-tuned PD cut-off"]
+    analytic = AnalyticReturn(funding_cost)
+    for name, pdn, rm in [("Analytic expected-profit rule (XGBoost PD)", "XGBoost", analytic),
+                          ("Linear expected-profit rule", "Logistic", ret_models_lin),
                           ("XGBoost expected-profit rule", "XGBoost", ret_models_xgb)]:
         er_va = expected_return(pd_scores[pdn]["valid"], rm, X_va)
         er_te = expected_return(pd_scores[pdn]["test"], rm, X_te)
         t, _ = tune_threshold(er_va, fv, funding_cost, True, ER_GRID)
         thr[name] = t
         res[name] = portfolio_metrics(er_te >= t, ft, funding_cost)
+        decisions[name] = er_te >= t
+        if name == "XGBoost expected-profit rule":
+            res[name + ", threshold 0 (untuned)"] = portfolio_metrics(er_te > 0, ft, funding_cost)
+            thr[name + ", threshold 0 (untuned)"] = 0.0
+    decisions["Approve all"] = np.ones(te.sum(), bool)
+    decisions["Logistic, PD < 0.5"] = pd_scores["Logistic"]["test"] < 0.5
     out = pd.DataFrame(res).T
     out["threshold (tuned on validation)"] = pd.Series(thr)
-    return out
+    return (out, decisions) if return_decisions else out
 
-results = run_strategies(FUNDING_COST, ret_xgb, ret_lin)
+results, dec = run_strategies(FUNDING_COST, ret_xgb, ret_lin, return_decisions=True)
 results.to_csv(os.path.join(RES_DIR, "main_results_test.csv"))
 show = results.copy()
 for c_ in ["approval_rate", "default_rate_approved", "ann_excess_return", "worst_vintage_return"]:
@@ -678,14 +716,23 @@ show
 # otherwise, the uplift is always measured **against approving every application**. Logistic regression with a
 # 0.5 cut-off is reported as the textbook machine-learning benchmark.
 #
-# The rubric asks for financial metrics, not only ML metrics. Three are added. `ann_excess_return` is profit
+# Besides profit, three portfolio metrics are reported. `ann_excess_return` is profit
 # divided by capital-years deployed: an annualised return *in excess of the funding cost*, comparable across
 # strategies with different loan lives. `vintage_sharpe` treats each monthly origination cohort of the test period
 # as one period of a lending book and reports mean / standard deviation of the cohort excess returns. It is a
 # Sharpe-type ratio across 11 cohorts, not an annualised market Sharpe ratio, so compare it only across rows.
-# `worst_vintage_return` is the worst cohort, the lending analogue of a drawdown. The course's own Session 3 rule (+1 per repaid loan, -5 per default) is included: it is a
-# profit-aware cut-off, but with the same payoff for every loan, whereas the expected-profit rule uses each loan's
-# own interest rate, size, prepayment and loss severity.
+# `worst_vintage_return` is the worst cohort, the lending analogue of a drawdown. With 11 cohorts the Sharpe-type
+# ratio is noisy and should not be used to rank strategies. The course's own Session 3 rule (+1 per repaid loan,
+# -5 per default) is included: it is a profit-aware cut-off, but with the same payoff for every loan, whereas the
+# expected-profit rules use each loan's own interest rate.
+#
+# **The analytic rule.** The analytic expected-profit rule keeps the XGBoost PD but replaces both return models by
+# the simplest economics: return if repaid linear in the interest rate, and a constant loss if default (the training
+# mean). It earns more than the XGBoost expected-profit rule at 4%. Section 6.2 tests whether the gap is
+# significant and Section 8.1 repeats the test at every funding cost. The two XGBoost return models add nothing over
+# this formula: the default-return model has no predictive power (Section 5.2) and the repaid-return model mostly
+# recovers the interest rate. What creates value is the economic decision criterion applied to a calibrated PD,
+# not the complexity of the return models.
 
 # %% [markdown]
 # ### 6.1 Profit curves
@@ -718,44 +765,60 @@ savefig(fig, "fig3_profit_curves.png")
 
 # %% [markdown]
 # ### 6.2 Bootstrap confidence intervals
-# Resampling the test loans (1,000 bootstrap draws, decisions held fixed) gives a confidence interval for the
-# profit uplift of the expected-profit rule over the benchmarks, measured per USD 1M of applications.
+# With the decisions held fixed, the test period is resampled 2,000 times to get a 95% confidence interval for the
+# profit uplift of the expected-profit rule over each benchmark, per USD 1M of applications. Two schemes are
+# reported. The *loan* bootstrap resamples individual loans. The *vintage* bootstrap resamples whole monthly
+# origination cohorts, so loans that share the same macro shock stay together; it is the more conservative one.
+# The interval bounds move by a few hundred dollars with the random seed, so read them to the nearest few hundred.
 
 # %%
-def decisions_for(funding_cost):
-    fv = df.loc[va]
-    d = {"Approve all": np.ones(te.sum(), bool)}
-    d["Logistic, PD < 0.5"] = pd_scores["Logistic"]["test"] < 0.5
-    t, _ = tune_threshold(pd_scores["XGBoost"]["valid"], fv, funding_cost, False, PD_GRID)
-    d["XGBoost, profit-tuned PD cut-off"] = pd_scores["XGBoost"]["test"] <= t
-    t, _ = tune_threshold(expected_return(pd_scores["XGBoost"]["valid"], ret_xgb, X_va), fv, funding_cost, True, ER_GRID)
-    d["XGBoost expected-profit rule"] = er_te_xgb >= t
-    return d
-
-dec = decisions_for(FUNDING_COST)
 F_te = ft["funded_amnt"].values
-rng = np.random.RandomState(SEED)
-B = 1000
-boot = {k: [] for k in ["vs Approve all", "vs Logistic, PD < 0.5", "vs XGBoost, profit-tuned PD cut-off"]}
-main = dec["XGBoost expected-profit rule"]
-for _ in range(B):
-    idx = rng.randint(0, len(p_te), len(p_te))
-    denom = F_te[idx].sum() / 1e6
-    pm = (p_te[idx] * main[idx]).sum() / denom
-    for k in boot:
-        other = dec[k.replace("vs ", "")]
-        boot[k].append(pm - (p_te[idx] * other[idx]).sum() / denom)
-ci = pd.DataFrame({k: {"mean_uplift_per_1m_applied": np.mean(v), "ci_2.5%": np.percentile(v, 2.5),
-                       "ci_97.5%": np.percentile(v, 97.5), "share_of_draws_positive": np.mean(np.array(v) > 0)}
-                   for k, v in boot.items()}).T
-ci.to_csv(os.path.join(RES_DIR, "bootstrap_uplift.csv"))
-ci.round({"mean_uplift_per_1m_applied": 0, "ci_2.5%": 0, "ci_97.5%": 0, "share_of_draws_positive": 3})
+month_te = ft["issue_dt"].values
+B = 2000
+
+def bootstrap_uplift(profit, decisions, main, others, seed=SEED, B=B):
+    """Uplift of `main` over each strategy in `others`, per USD 1M of applications, with two resampling schemes:
+    'loan'    - resample individual test loans (assumes independent loans);
+    'vintage' - resample whole monthly origination cohorts (keeps the common macro shock of a vintage)."""
+    months = np.unique(month_te)
+    m_idx = [np.where(month_te == m)[0] for m in months]
+    # per-month sums make the vintage bootstrap exact and fast
+    P = {k: np.array([(profit[ix] * decisions[k][ix]).sum() for ix in m_idx]) for k in [main] + others}
+    Fm = np.array([F_te[ix].sum() for ix in m_idx])
+    rows = []
+    for scheme in ("loan", "vintage"):
+        rng = np.random.RandomState(seed)
+        draws = {k: [] for k in others}
+        for _ in range(B):
+            if scheme == "loan":
+                idx = rng.randint(0, len(profit), len(profit))
+                denom = F_te[idx].sum() / 1e6
+                pm = (profit[idx] * decisions[main][idx]).sum() / denom
+                for k in others:
+                    draws[k].append(pm - (profit[idx] * decisions[k][idx]).sum() / denom)
+            else:
+                mi = rng.randint(0, len(months), len(months))
+                denom = Fm[mi].sum() / 1e6
+                for k in others:
+                    draws[k].append((P[main][mi].sum() - P[k][mi].sum()) / denom)
+        for k in others:
+            v = np.array(draws[k])
+            point = ((profit * decisions[main]).sum() - (profit * decisions[k]).sum()) / F_te.sum() * 1e6
+            rows.append({"comparison": f"{main} vs {k}", "resampling": scheme, "point_uplift_per_1m_applied": point,
+                         "mean": v.mean(), "ci_2.5%": np.percentile(v, 2.5), "ci_97.5%": np.percentile(v, 97.5),
+                         "share_positive": (v > 0).mean()})
+    return pd.DataFrame(rows)
+
+MAIN = "XGBoost expected-profit rule"
+OTHERS = ["Approve all", "Logistic, PD < 0.5", "XGBoost, profit-tuned PD cut-off",
+          "Analytic expected-profit rule (XGBoost PD)"]
+ci = bootstrap_uplift(p_te, dec, MAIN, OTHERS)
+ci.to_csv(os.path.join(RES_DIR, "bootstrap_uplift.csv"), index=False)
+ci.round({"point_uplift_per_1m_applied": 0, "mean": 0, "ci_2.5%": 0, "ci_97.5%": 0, "share_positive": 3})
 
 # %% [markdown]
 # **Is XGBoost's ranking better than the logistic regression's?** A paired bootstrap of the AUC difference on the
-# same test loans answers it. **Caveat on all bootstrap intervals:** loans of the same vintage share the same macro
-# shock, so they are not independent; resampling individual loans understates uncertainty, and the intervals should
-# be read as lower bounds on the true uncertainty.
+# same test loans answers it.
 
 # %%
 rng = np.random.RandomState(SEED)
@@ -767,6 +830,29 @@ for _ in range(500):
     d_auc.append(roc_auc_score(yv[idx], px[idx]) - roc_auc_score(yv[idx], pl[idx]))
 auc_diff_ci = (float(np.mean(d_auc)), float(np.percentile(d_auc, 2.5)), float(np.percentile(d_auc, 97.5)))
 print("AUC(XGBoost) - AUC(Logistic): mean %.4f, 95%% CI [%.4f, %.4f]" % auc_diff_ci)
+
+# %% [markdown]
+# ### 6.3 Error analysis: which loans does the rule get wrong?
+# The test loans are split by the decision of the XGBoost expected-profit rule and the realised outcome. *Approved
+# and defaulted* loans are the costly errors (credit losses); *rejected and repaid* loans are the opportunity cost
+# (forgone interest). The table compares their profiles and realised profit.
+
+# %%
+ea = ft.assign(approved=dec[MAIN], int_rate=X_te["int_rate"].values, sub_grade=X_te["sub_grade_num"].values,
+               annual_inc=ft["annual_inc"].values, inq=X_te["inq_last_6mths"].values,
+               small_business=X_te["purpose=small_business"].values,
+               pd_hat=pd_scores["XGBoost"]["test"], er_hat=er_te_xgb)
+ea["group"] = np.select([ea.approved & (ea.default == 0), ea.approved & (ea.default == 1),
+                         ~ea.approved & (ea.default == 0), ~ea.approved & (ea.default == 1)],
+                        ["approved, repaid", "approved, DEFAULTED (loss)", "rejected, REPAID (forgone)", "rejected, defaulted"], default="")
+error_table = ea.groupby("group").agg(loans=("id", "size"), volume_musd=("funded_amnt", lambda v: v.sum() / 1e6),
+                                      realised_profit_musd=("profit", lambda v: v.sum() / 1e6),
+                                      mean_int_rate=("int_rate", "mean"), mean_sub_grade=("sub_grade", "mean"),
+                                      median_income=("annual_inc", "median"), mean_inquiries=("inq", "mean"),
+                                      share_small_business=("small_business", "mean"),
+                                      mean_pd_hat=("pd_hat", "mean"), mean_expected_return=("er_hat", "mean"))
+error_table.to_csv(os.path.join(RES_DIR, "error_analysis.csv"))
+error_table.round(3)
 
 # %% [markdown]
 # ## 7. Interpretation: Shapley values, permutation importance and partial dependence
@@ -836,13 +922,15 @@ plt.gcf().savefig(os.path.join(FIG_DIR, "fig9_shap_waterfall_declined.png"), bbo
 plt.show()
 
 # %% [markdown]
-# **Beyond LC's own pricing.** `int_rate`/`sub_grade_num` encode Lending Club's internal score. The remaining SHAP
-# mass shows which borrower attributes add information on top of the lender's price - the source of the model's
-# value relative to the naive grade rule.
+# **Beyond LC's own pricing.** `int_rate`, `sub_grade_num` and `installment` encode Lending Club's own price. The
+# cell reports their share of the SHAP mass and the AUC the model adds over the sub-grade alone: the model adds
+# some information beyond the price, but the price remains its two most important inputs.
 
 # %%
 lc_pricing = imp[["int_rate", "sub_grade_num", "installment"]].sum() / imp.sum()
 print(f"Share of mean |SHAP| from LC pricing variables (int_rate, sub_grade, installment): {lc_pricing:.1%}")
+auc_gain_over_subgrade = pd_table.loc["XGBoost", "auc_test"] - pd_table.loc["LC sub-grade only (rank)", "auc_test"]
+print(f"Test AUC gain of XGBoost over the LC sub-grade alone: {auc_gain_over_subgrade:.3f}")
 
 # %% [markdown]
 # ## 8. Sensitivity to the funding cost
@@ -851,22 +939,31 @@ print(f"Share of mean |SHAP| from LC pricing variables (int_rate, sub_grade, ins
 # train/validation periods and evaluated on the test period.
 
 # %%
-sens_rows = []
+sens_rows, boot_rows = [], []
 for c_ in [0.00, 0.02, 0.04, 0.06, 0.08]:
     rx = fit_return_models(c_, "xgb"); rl = fit_return_models(c_, "linear")
-    r = run_strategies(c_, rx, rl, verbose=False)
+    r, dec_c = run_strategies(c_, rx, rl, verbose=False, return_decisions=True)
+    b_ = bootstrap_uplift(realised_profit(ft, c_).values, dec_c, MAIN,
+                          ["Approve all", "XGBoost, profit-tuned PD cut-off", "Analytic expected-profit rule (XGBoost PD)"])
+    b_.insert(0, "funding_cost", c_)
+    b_["approval_rate_main"] = r.loc[MAIN, "approval_rate"]
+    b_["approval_rate_other"] = [r.loc[c.split(" vs ")[1], "approval_rate"] for c in b_["comparison"]]
+    boot_rows.append(b_)
     for strat in ["Approve all", "Logistic, PD < 0.5", "Naive grade rule", "XGBoost, profit-tuned PD cut-off",
-                  "XGBoost expected-profit rule"]:
+                  "Analytic expected-profit rule (XGBoost PD)", "XGBoost expected-profit rule"]:
         sens_rows.append({"funding_cost": c_, "strategy": strat,
                           "profit_per_1m_applied": r.loc[strat, "profit_per_1m_applied"],
                           "profit_per_1m_lent": r.loc[strat, "profit_per_1m_lent"],
                           "approval_rate": r.loc[strat, "approval_rate"]})
 sens = pd.DataFrame(sens_rows)
 sens.to_csv(os.path.join(RES_DIR, "funding_cost_sensitivity.csv"), index=False)
+boot_fc = pd.concat(boot_rows, ignore_index=True)
+boot_fc.to_csv(os.path.join(RES_DIR, "bootstrap_by_funding_cost.csv"), index=False)
 
 fig, axes = plt.subplots(1, 2, figsize=(9.5, 3.8))
 scols = {"Approve all": "#191919", "Logistic, PD < 0.5": C["orange"], "Naive grade rule": C["grey"],
-         "XGBoost, profit-tuned PD cut-off": C["aqua"], "XGBoost expected-profit rule": C["blue"]}
+         "XGBoost, profit-tuned PD cut-off": C["aqua"], "Analytic expected-profit rule (XGBoost PD)": C["magenta"],
+         "XGBoost expected-profit rule": C["blue"]}
 for strat, g in sens.groupby("strategy", sort=False):
     ls = ":" if strat == "Logistic, PD < 0.5" else "-"
     axes[0].plot(g.funding_cost * 100, g.profit_per_1m_applied / 1e3, marker="o", ms=4, color=scols[strat], ls=ls, label=strat)
@@ -881,11 +978,38 @@ savefig(fig, "fig6_funding_cost_sensitivity.png")
 sens.pivot(index="funding_cost", columns="strategy", values="profit_per_1m_applied").round(0)
 
 # %% [markdown]
+# ### 8.1 Is the advantage significant at every funding cost?
+# The same two bootstraps as in Section 6.2, repeated at each funding cost (decisions re-estimated at each cost).
+# The comparison with the profit-tuned PD cut-off is the demanding one: it is the best benchmark at 4%. At 8% that
+# benchmark approves almost nobody, so 6% is the cleanest high-cost comparison (approval rates are in the table).
+
+# %%
+show_b = boot_fc[boot_fc["resampling"] == "vintage"].copy()
+show_b["comparison"] = show_b["comparison"].str.replace(MAIN + " vs ", "vs ", regex=False)
+show_b[["funding_cost", "comparison", "point_uplift_per_1m_applied", "ci_2.5%", "ci_97.5%", "share_positive",
+        "approval_rate_main", "approval_rate_other"]].round(3)
+
+# %% [markdown]
+# **Reading the table (vintage bootstrap; the loan bootstrap in the CSV gives the same signs).**
+# * Against approving everyone, the expected-profit rule adds value at every cost from 4% up, and the gain grows
+#   with the funding cost. At 0-2% almost every loan is profitable, so there is little to filter and the gain is
+#   not significant.
+# * Against the profit-tuned PD cut-off, the best benchmark at low cost, the advantage is not significant at 0-4%
+#   and becomes large and significant at 6% and 8%. A PD-only cut-off cannot see that a high-rate loan can carry a
+#   high PD and still be profitable, so when funding is expensive it either approves almost everything or almost
+#   nothing (approval rates in the table).
+# * Against the analytic rule, the XGBoost return models never win significantly. The decision criterion, not the
+#   model complexity, is what creates value.
+
+# %% [markdown]
 # ## 9. Robustness: temporal validation by origination cohort
 # ### 9.1 Random split vs out-of-time split
 # A random split mixes vintages: each test loan has training loans issued in the same month, under the same credit
-# conditions (the leakage mechanism shown in Session 5). We compare AUC from a random 80/20 split of the same
-# 2007-2012 sample with the out-of-time test AUC.
+# conditions (the leakage mechanism shown in Session 5). Session 3 states that "random k-fold splits are adequate
+# for loans; for dated observations the folds must respect time order". To compare like with like, both schemes are
+# run on the same data (the training period, Jun 2007 - Dec 2010) with the same tuned XGBoost: a shuffled 5-fold CV
+# against the walk-forward CV of Section 5.1. For reference, the cell also prints the AUC of a random 80/20 split of
+# the full sample, which is not comparable with the test AUC (different test loans and twice the training data).
 
 # %%
 Xr_tr, Xr_te, yr_tr, yr_te = train_test_split(X_all, df["default"], test_size=0.2, random_state=SEED, stratify=df["default"])
@@ -894,7 +1018,18 @@ p_["n_estimators"] = BEST_ROUNDS
 rand_model = xgb.XGBClassifier(**p_).fit(Xr_tr, yr_tr)
 auc_random = roc_auc_score(yr_te, rand_model.predict_proba(Xr_te)[:, 1])
 auc_oot = roc_auc_score(y_te, pd_scores["XGBoost"]["test"])
-print(f"XGBoost AUC - random split: {auc_random:.4f} | out-of-time test: {auc_oot:.4f}")
+print(f"[not like-for-like] XGBoost AUC - random 80/20 split of all loans: {auc_random:.4f} | out-of-time test: {auc_oot:.4f}")
+
+from sklearn.model_selection import StratifiedKFold
+kf_auc = []
+for f_tr, f_va in StratifiedKFold(5, shuffle=True, random_state=SEED).split(X_tr, y_tr):
+    m_ = xgb.XGBClassifier(**p_).fit(X_tr.iloc[f_tr], y_tr.iloc[f_tr])
+    kf_auc.append(roc_auc_score(y_tr.iloc[f_va], m_.predict_proba(X_tr.iloc[f_va])[:, 1]))
+auc_kfold_train = float(np.mean(kf_auc))
+auc_wf_train = float(cv_table[(cv_table.model == "XGBoost") &
+                              (cv_table.params == str(best_params["XGBoost"]))]["cv_auc"].iloc[0])
+print(f"[like-for-like, training period] shuffled 5-fold CV AUC: {auc_kfold_train:.4f} | "
+      f"walk-forward CV AUC: {auc_wf_train:.4f} | gap: {auc_kfold_train - auc_wf_train:.4f}")
 
 # %% [markdown]
 # ### 9.2 Rolling-origin evaluation and degradation across the cycle
@@ -979,8 +1114,9 @@ savefig(fig, "fig7_cohort_robustness.png")
 # **Interpretation.**
 # * *Expanding window*: AUC stays in the 0.66-0.69 band and the profit uplift over approve-all is positive in every
 #   cohort from 2010H2 onwards, growing as the training history lengthens.
-# * *Frozen crisis model*: a model estimated on 2007-2009 vintages ranks loans slightly worse each half-year and
-#   destroys value relative to approve-all in every cohort: it was fitted to crisis-era risk and rejects loans that were
+# * *Frozen crisis model*: in 2010H1 it is the same model as the expanding window (both use all loans issued before
+#   2010). From 2010H2 onwards it ranks loans worse than the updated model and destroys value relative to
+#   approve-all in every cohort except 2012H1, where it is roughly break-even: it was fitted to crisis-era risk and rejects loans that were
 #   profitable in the recovery. Periodic re-estimation is necessary.
 # * *Information-consistent window*: ranking power survives (AUC 0.63-0.66) but calibration collapses. Loans that
 #   have already *resolved* early are disproportionately early defaults (19-29% default rate vs ~11% in the
@@ -1005,7 +1141,8 @@ headline = {
     "profit_per_1m_applied": {k: float(v) for k, v in r["profit_per_1m_applied"].items()},
     "profit_per_1m_lent": {k: float(v) for k, v in r["profit_per_1m_lent"].items()},
     "approval_rate": {k: float(v) for k, v in r["approval_rate"].items()},
-    "bootstrap_uplift_per_1m_applied": ci.round(3).to_dict(orient="index"),
+    "bootstrap_uplift_per_1m_applied_4pct": ci.round(3).to_dict(orient="records"),
+    "bootstrap_by_funding_cost": boot_fc.round(3).to_dict(orient="records"),
     "auc_diff_xgb_minus_logit_ci": auc_diff_ci,
     "pd_model_comparison": pd_table.round(4).to_dict(orient="index"),
     "xgb_tuned_params": {k: v for k, v in XGB_PARAMS.items() if k in ("max_depth", "min_child_weight", "n_estimators", "learning_rate")},
@@ -1013,6 +1150,12 @@ headline = {
     "ann_excess_return": {k: float(v) for k, v in r["ann_excess_return"].items()},
     "vintage_sharpe": {k: float(v) for k, v in r["vintage_sharpe"].items()},
     "worst_vintage_return": {k: float(v) for k, v in r["worst_vintage_return"].items()},
+    "uplift_vs_approve_all_per_1m_applied": float(r.loc[MAIN, "profit_per_1m_applied"] - r.loc["Approve all", "profit_per_1m_applied"]),
+    "uplift_vs_approve_all_pct_of_application_volume": float((r.loc[MAIN, "profit_per_1m_applied"] - r.loc["Approve all", "profit_per_1m_applied"]) / 1e4),
+    "profit_per_1m_lent_gain_vs_approve_all_pct": float((r.loc[MAIN, "profit_per_1m_lent"] / r.loc["Approve all", "profit_per_1m_lent"] - 1) * 100),
+    "embargo_loans_available_jul2011": n_embargo,
+    "auc_kfold_train_period": auc_kfold_train, "auc_walk_forward_train_period": auc_wf_train,
+    "auc_gain_xgb_over_subgrade": float(auc_gain_over_subgrade),
     "runtime_seconds": round(time.time() - T_START, 1),
     "lc_pricing_share_of_shap": float(lc_pricing),
     "top5_shap_features": list(imp.index[:5]),
@@ -1033,18 +1176,17 @@ print(json.dumps(headline, indent=2, default=str))
 #   or to a rising-rate environment without recalibration (Section 9 quantifies this drift).
 # * **Fairness.** Geography and free-text fields were excluded; a full fair-lending review (disparate impact by
 #   protected class) is not possible because the data contain no protected attributes.
-# * **Statistical strength.** Measured per USD 1M of applications, the uplift of the XGBoost expected-profit rule
-#   over approving everyone has a 95% bootstrap interval that is entirely positive (Section 6.2), and so does the
-#   uplift over logistic regression with a 0.5 cut-off. The uplift over the profit-tuned XGBoost PD cut-off is
-#   smaller and its interval includes zero. Loan-level resampling also understates vintage-level uncertainty
-#   (loans of one vintage share the same macro shock), so these intervals are lower bounds on the true
-#   uncertainty. The finding that holds in every check is that the value of the decision rule rises sharply with
-#   the funding cost.
+# * **Statistical strength and economic size.** At 4%, the uplift of the expected-profit rule over approving
+#   everyone and over logistic regression with a 0.5 cut-off is significant under both the loan and the vintage
+#   bootstrap, but small in volume terms (see `uplift_vs_approve_all_pct_of_application_volume` in
+#   `headline.json`). Against the profit-tuned PD cut-off it is significant only at high funding costs (6% and 8%,
+#   Section 8.1); at 0-2% the PD cut-off is as good or better. The analytic rule is never significantly worse than
+#   the XGBoost return models and is significantly better at 4% and 8%.
 # * **Overfitting control.** Hyper-parameters chosen by walk-forward CV inside the training period, thresholds on
-#   a separate validation period, the test period scored once; still, ten strategies are compared on the same test
+#   a separate validation period, the test period scored once; still, twelve strategies are compared on the same test
 #   set, so the best one is slightly favoured by selection.
-# * **Computational cost.** The full notebook runs in about 80 seconds on a 4-core CPU (see `runtime_seconds` in
-#   `headline.json`); scoring a new applicant takes milliseconds. Cost is not a deployment constraint; monitoring and
+# * **Computational cost.** The full notebook runs in one to two minutes on a laptop CPU (the exact time of the
+#   last run is `runtime_seconds` in `headline.json`); scoring a new applicant takes milliseconds. Cost is not a deployment constraint; monitoring and
 #   periodic re-estimation (Section 9.2) are.
 # * **Regulation and governance.** Credit scoring is a high-risk use under the EU AI Act. The design supports the
 #   main requirements: origination-only data (look-ahead audit), monotonic constraints consistent with credit
